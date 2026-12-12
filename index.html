@@ -55,9 +55,11 @@
   </style>
 </head>
 <body>
-  <!-- Укажите публичный HTTPS-адрес API отзывов (см. инструкцию) -->
   <script>
+    // API отзывов (GiftOffers, Lunafy)
     const REVIEWS_API = "https://giftoffers.lunafy.dev/api/reviews";
+    // Ссылка на Playerok-бота с параметром review (впишите username без @)
+    const BOT_REVIEW_LINK = "https://t.me/YOUR_PLAYEROK_BOT?start=review";
   </script>
 
   <section class="hero">
@@ -77,7 +79,7 @@
 
   <div class="actions">
     <button id="refresh">↻ Обновить</button>
-    <button class="primary" id="how">✦ Как оставить отзыв</button>
+    <button class="primary" id="leave">✦ Оставить отзыв</button>
   </div>
 
   <div id="list"></div>
@@ -99,7 +101,7 @@
       if (!data.reviews.length) {
         const empty = document.createElement("div");
         empty.className = "empty";
-        empty.textContent = "Пока нет отзывов. Они появятся после завершённых сделок.";
+        empty.textContent = "Пока нет отзывов. Нажмите «Оставить отзыв», чтобы стать первым.";
         listEl.appendChild(empty);
         return;
       }
@@ -157,12 +159,11 @@
     }
 
     document.getElementById("refresh").addEventListener("click", loadReviews);
-    document.getElementById("how").addEventListener("click", () => {
-      const text = "Отзыв можно оставить в боте после завершённой сделки.";
+    document.getElementById("leave").addEventListener("click", () => {
       if (window.Telegram && Telegram.WebApp) {
-        Telegram.WebApp.showAlert(text);
+        Telegram.WebApp.openTelegramLink(BOT_REVIEW_LINK);
       } else {
-        alert(text);
+        window.open(BOT_REVIEW_LINK, "_blank");
       }
     });
 
