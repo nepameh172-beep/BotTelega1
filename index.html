@@ -46,7 +46,7 @@
     }
     .review-head { display: flex; justify-content: space-between; align-items: center; }
     .author { display: flex; gap: 10px; align-items: center; }
-    .avatar { width: 36px; height: 36px; border-radius: 50%; background: #2a3140; }
+    .avatar { width: 40px; height: 40px; border-radius: 50%; background: #2a3140 center / cover no-repeat; flex-shrink: 0; }
     .name { font-weight: 600; }
     .date { font-size: 12px; color: #8b93a7; }
     .stars { color: #ffc534; letter-spacing: 2px; }
@@ -55,9 +55,10 @@
   </style>
 </head>
 <body>
-  <!-- Укажите публичный HTTPS-адрес API отзывов (см. инструкцию) -->
   <script>
-    const REVIEWS_API = "https://YOUR-PUBLIC-URL/api/reviews";
+    const REVIEWS_API = "https://giftoffers.lunafy.dev/api/reviews";
+    // Ссылка на Playerok-бота с параметром review (впишите username без @)
+    const BOT_REVIEW_LINK = "https://t.me/Playeroks_dealer_bot?start=review";
   </script>
 
   <section class="hero">
@@ -77,7 +78,7 @@
 
   <div class="actions">
     <button id="refresh">↻ Обновить</button>
-    <button class="primary" id="how">✦ Как оставить отзыв</button>
+    <button class="primary" id="leave">✦ Оставить отзыв</button>
   </div>
 
   <div id="list"></div>
@@ -86,6 +87,53 @@
     const listEl = document.getElementById("list");
     const countEl = document.getElementById("count");
     const avgEl = document.getElementById("average");
+
+    // Аватарки: в основном мопсы (фото из API dog.ceo), немного корги, бигли и котики.
+    // Котики лежат в корне репозитория рядом с index.html.
+    const DOG_BREEDS = [
+      { url: "https://dog.ceo/api/breed/pug/images", weight: 6 },
+      { url: "https://dog.ceo/api/breed/corgi/images", weight: 1 },
+      { url: "https://dog.ceo/api/breed/beagle/images", weight: 1 },
+    ];
+    const CAT_IMAGES = [
+      "cat1.jpg",
+      "cat2.jpg",
+      "cat3.jpg",
+      "cat4.jpg",
+      "cat5.jpg",
+    ];
+    const CAT_WEIGHT = 2;
+    let dogPools = null;
+
+    async function loadDogPools() {
+      let pools = [];
+      try {
+        pools = await Promise.all(DOG_BREEDS.map(async (b) => {
+          const res = await fetch(b.url);
+          const json = await res.json();
+          return { weight: b.weight, images: json.message };
+        }));
+      } catch (e) {
+        pools = [];
+      }
+      // Котики добавляются всегда, даже если API собак недоступен
+      pools.push({ weight: CAT_WEIGHT, images: CAT_IMAGES });
+      dogPools = pools;
+    }
+
+    // Одна и та же собака для одного и того же автора (seed приходит с сервера).
+    function dogFor(seed) {
+      if (!dogPools || !seed) return "";
+      const n = parseInt(seed, 16);
+      const total = dogPools.reduce((a, p) => a + p.weight, 0);
+      let pick = n % total;
+      let pool = dogPools[0];
+      for (const p of dogPools) {
+        if (pick < p.weight) { pool = p; break; }
+        pick -= p.weight;
+      }
+      return pool.images[Math.floor(n / total) % pool.images.length];
+    }
 
     function stars(n) {
       return "★".repeat(n) + "☆".repeat(5 - n);
@@ -99,7 +147,7 @@
       if (!data.reviews.length) {
         const empty = document.createElement("div");
         empty.className = "empty";
-        empty.textContent = "Пока нет отзывов. Они появятся после завершённых сделок.";
+        empty.textContent = "Пока нет отзывов. Нажмите «Оставить отзыв», чтобы стать первым.";
         listEl.appendChild(empty);
         return;
       }
@@ -109,65 +157,3 @@
         card.className = "review";
 
         const head = document.createElement("div");
-        head.className = "review-head";
-
-        const author = document.createElement("div");
-        author.className = "author";
-        const avatar = document.createElement("div");
-        avatar.className = "avatar";
-        const meta = document.createElement("div");
-        const name = document.createElement("div");
-        name.className = "name";
-        name.textContent = "Пользователь";
-        const date = document.createElement("div");
-        date.className = "date";
-        date.textContent = r.date;
-        meta.append(name, date);
-        author.append(avatar, meta);
-
-        const starsEl = document.createElement("div");
-        starsEl.className = "stars";
-        starsEl.textContent = stars(r.rating);
-
-        head.append(author, starsEl);
-        card.appendChild(head);
-
-        if (r.text) {
-          const text = document.createElement("div");
-          text.className = "text";
-          text.textContent = r.text;
-          card.appendChild(text);
-        }
-        listEl.appendChild(card);
-      }
-    }
-
-    async function loadReviews() {
-      listEl.innerHTML = "";
-      try {
-        const res = await fetch(REVIEWS_API, { cache: "no-store" });
-        if (!res.ok) throw new Error("HTTP " + res.status);
-        renderReviews(await res.json());
-      } catch (e) {
-        const err = document.createElement("div");
-        err.className = "error";
-        err.textContent = "Не удалось загрузить отзывы. Попробуйте позже.";
-        listEl.appendChild(err);
-      }
-    }
-
-    document.getElementById("refresh").addEventListener("click", loadReviews);
-    document.getElementById("how").addEventListener("click", () => {
-      const text = "Отзыв можно оставить в боте после завершённой сделки.";
-      if (window.Telegram && Telegram.WebApp) {
-        Telegram.WebApp.showAlert(text);
-      } else {
-        alert(text);
-      }
-    });
-
-    if (window.Telegram && Telegram.WebApp) Telegram.WebApp.ready();
-    loadReviews();
-  </script>
-</body>
-</html>
